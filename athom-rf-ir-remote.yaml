@@ -6,11 +6,11 @@ substitutions:
   # Allows ESP device to be automatically linked to an 'Area' in Home Assistant. Typically used for areas such as 'Lounge Room', 'Kitchen' etc
   room: ""
   # Description as appears in ESPHome & top of webserver page
-  device_description: "athom esp32 RF433 IR Remote"
+  device_description: "Athom ESP32 AR01V3 RF433 (A-OK + rc_switch) & IR Remote"
   # Project Name
-  project_name: "China Athom Technology.Athom RF IR Remote"
+  project_name: "enmanuelhdzzz.Athom RF IR Remote A-OK"
   # Projection version denotes the release version of the yaml file, allowing checking of deployed vs latest version
-  project_version: "v3.0.11"
+  project_version: "v3.1.0-aok"
   # Define a domain for this device to use. i.e. iot.home.lan (so device will appear as athom-smart-plug-v2.iot.home.lan in DNS/DHCP logs)
   dns_domain: ".local"
   # Set timezone of the smart plug. Useful if the plug is in a location different to the HA server. Can be entered in unix Country/Area format (i.e. "Australia/Sydney")
@@ -59,6 +59,9 @@ esp32:
   framework:
     type: esp-idf
     version: recommended
+    advanced:
+      # Issue #114 / PR #119: Generic SPI flash driver saves ~1.4 KiB IRAM + ~550 B DRAM
+      flash_chip: generic
     sdkconfig_options:
       # @grigi found in testing that these options resulted in better responsiveness.
       # BLE 4.2 is supported by ALL ESP32 boards that have bluetooth, the original and derivatives.
@@ -129,28 +132,8 @@ api:
 ota:
   - platform: esphome
     id: ota_esphome
-  # Enables OTA firmware flashing from a URL (used by the update component below)
-  - platform: http_request
-    id: ota_http_request
-    on_begin:
-      - ble.disable:
-    on_error:
-      - ble.enable:
-
-http_request:
-  id: http_request_component
-  verify_ssl: true
-  timeout: 30s
-
-update:
-  # Managed updates via HTTP request: periodically checks the published manifest
-  # and exposes a "Firmware Update" entity, pointing at this device's GitHub Pages
-  # manifest. Pages URLs avoid the redirect/buffer issues of Release download URLs.
-  - platform: http_request
-    id: update_http_request
-    name: "Firmware Update"
-    source: https://athom-tech.github.io/esp32-configs/firmware/athom-rf-ir-remote.manifest.json
-    # update_interval defaults to 6h (how often it checks, not installs)
+  # Upstream http_request OTA & Athom manifest update removed intentionally so external
+  # firmware releases cannot overwrite custom A-OK / IR configurations.
 
 logger:
   id: logger_component
@@ -186,7 +169,7 @@ esp32_ble_tracker:
     continuous: false
     active: true  # send scan-request packets to gather more info, like device name for some devices.
     interval: 320ms  # default 320ms - how long to spend on each advert channel
-    window:   300ms  # default 30ms - how long to actually "listen" in each interval. Reduce this if device is unstable.
+    window:   30ms   # PR #109 fix: 30ms (not 300ms) avoids starving Wi-Fi and destabilizing RF/IR
     # If the device cannot keep up or becomes unstable, reduce the "window" setting. This may be
     # required if your device is controlling other sensors or doing PWM for lights etc.
 
@@ -202,24 +185,25 @@ improv_ble:
   authorizer: none
 
 dashboard_import:
-  package_import_url: github://athom-tech/esp32-configs/athom-rf-ir-remote.yaml
+  package_import_url: github://enmanuelhdzzz/esp32-configs/athom-rf-ir-remote.yaml
 
-# Include the local Flash storage component
+# Include the local Flash storage component from this fork
 external_components:
-  - source: github://athom-tech/esp32-configs@main
+  - source: github://enmanuelhdzzz/esp32-configs@main
     components: [Flash_comp]
 
 remote_receiver:
+  # RF 433 MHz receiver configured for AR01V3 native A-OK + rc_switch decoding
+  # (inverted: false is required so the ~5ms A-OK sync pulse decodes properly)
   - pin:
       number: ${RF_RX_PIN}
-      inverted: true
-    dump: rc_switch
-    # RF433 fixed-code decoding: filter glitches, split frames on 4ms idle,
-    # and widen tolerance for cheap remotes. rc_switch decoding rejects the
-    # receiver's ambient noise, so learning no longer false-triggers.
+      inverted: false
+    dump:
+      - aok
+      - rc_switch
     filter: 50us
     idle: 10ms
-    tolerance: 50%
+    tolerance: 30%
     id: rf_receiver
     on_rc_switch:
       - lambda: |-
@@ -283,19 +267,17 @@ infrared:
     receiver_frequency: 38kHz
     remote_receiver_id: ir_receiver
 
-  # RF transmitter instance
+  # RF transmitter instance (ir_rf_proxy)
+  # NOTE (Upstream Issue #112): rf_proxy_receiver is intentionally omitted because raw
+  # ambient 433 MHz noise triggers thousands of state updates/hour and can cause Home
+  # Assistant OOM / recorder DB bloat. RF reception remains active in ESPHome logs
+  # (dump: [aok, rc_switch]) and on_rc_switch learning.
 radio_frequency:
   - platform: ir_rf_proxy
     name: 433MHz RF Transmitter
     id: rf_proxy_transmitter
     frequency: 433.92MHz
     remote_transmitter_id: rf_transmitter
-
-  - platform: ir_rf_proxy
-    name: 433MHz RF Receiver
-    id: rf_proxy_receiver
-    frequency: 433.92MHz
-    remote_receiver_id: rf_receiver
 
 climate:
   - id: "AC"
@@ -576,9 +558,10 @@ script:
             data->set_carrier_frequency(38000);
             for (int i = 0; i < signal_data.size(); i++) {
               if (i % 2 == 0) {
-                data->mark(signal_data[i]);
+                data->mark(std::abs(signal_data[i]));
               } else {
-                data->space(signal_data[i]);
+                // PR #101 fix: captured spaces from on_raw are negative; space() expects positive us
+                data->space(std::abs(signal_data[i]));
               }
             }
             transmit.perform();
