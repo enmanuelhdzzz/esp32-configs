@@ -1,3 +1,25 @@
+# Athom ESPHome Device Configurations (Fork adaptado con IA para AR01V3 + A-OK)
+
+> [!WARNING]
+> **Aviso importante / Disclaimer (ES):** Este repositorio es un **fork/clon** del repositorio original [`athom-tech/esp32-configs`](https://github.com/athom-tech/esp32-configs) modificado y optimizado **íntegramente con Inteligencia Artificial (IA)**. El propietario de esta cuenta de GitHub **no ha escrito este código manualmente y no se hace cargo** de errores, fallos, daños en dispositivos ni soporte/mantenimiento. Úsalo bajo tu propia responsabilidad (*as-is*).
+>
+> **Disclaimer (EN):** This repository is an **AI-generated fork/clone** of [`athom-tech/esp32-configs`](https://github.com/athom-tech/esp32-configs). The repository owner **did not manually author these modifications and assumes no responsibility or liability** for its behavior, bugs, or maintenance. Provided strictly *as-is* without warranty of any kind.
+
+## Cambios clave en `athom-rf-ir-remote.yaml` (AR01V3 + A-OK + IR)
+
+Esta versión optimizada de [`athom-rf-ir-remote.yaml`](athom-rf-ir-remote.yaml) está diseñada para importarse mediante `packages:` en ESPHome (>= 2026.11.0) manteniendo **todas las funciones de infrarrojos (IR), Bluetooth Proxy, Web Server y diagnósticos**, mientras permite controlar persianas **A-OK 433 MHz** de forma nativa sin conflictos de pines:
+
+- **Soporte nativo RF 433 MHz A-OK en AR01V3 (`GPIO19` / `GPIO18`):** `rf_receiver` configurado con `inverted: false`, `dump: [aok, rc_switch]`, `filter: 50us`, `idle: 10ms`, `tolerance: 30%`, y `rf_transmitter` listo para `remote_transmitter.transmit_aok` sin duplicar pines.
+- **IR completo y reparado (PR upstream #101):** Conserva `ir_receiver` (`GPIO33`), `ir_transmitter` (`GPIO25`), `infrared: ir_rf_proxy` (compatible con Home Assistant / HAIR), clima IR (`AC_Platform_name`) y los 10 slots de aprendizaje IR en NVS, corrigiendo el signo negativo en `data->space(...)` para que la reproducción IR funcione.
+- **Fix crítico de memoria/OOM en Home Assistant (Issue upstream #112):** Se elimina la entidad `rf_proxy_receiver` (`433MHz RF Receiver`), que en el firmware oficial v3.0.11 publicaba miles de eventos por hora por ruido ambiente 433 MHz provocando fugas de memoria y crecimiento masivo de la base de datos de Home Assistant.
+- **Estabilidad BLE + Wi-Fi (PR upstream #109):** `esp32_ble_tracker.scan_parameters.window` ajustado a `30ms` (en lugar de `300ms`).
+- **Optimización de RAM/Flash ESP-IDF (Issue #114 / PR #119):** `esp32.framework.advanced.flash_chip: generic` y corrección de cierre/tamaño de NVS en `components/Flash_comp/Flash_comp.h`.
+- **Sin sobrescritura OTA externa:** Se eliminan `update:` y `ota: http_request` que apuntaban al manifest oficial de Athom.
+
+Consulta un ejemplo listo para usar con persianas A-OK en [`examples/athom-rf-ir-remote-aok-example.yaml`](examples/athom-rf-ir-remote-aok-example.yaml).
+
+---
+
 # Athom ESPHome Device Configurations
 
 This repository contains ESPHome YAML configurations for Athom ESP32, ESP32-C3, ESP32-C5, and ESP32-C6 devices.
