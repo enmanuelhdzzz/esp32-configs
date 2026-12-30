@@ -29,9 +29,10 @@ public:
 
       // store new data
       if (data.size() > 0) {
-        esp_err_t err = nvs_set_blob(handle, key, data.data(), data.size() * sizeof(long int));
+        esp_err_t err = nvs_set_blob(handle, key, data.data(), data.size() * sizeof(T));
         if (err != ESP_OK) {
           ESP_LOGE("flash_comp", "Failed to write data: %d", err);
+          nvs_close(handle);
           return false;
         }
       }
@@ -60,7 +61,7 @@ public:
 
     if (err == ESP_OK && required_size > 0) {
       // add data to vector
-      data.resize(required_size / sizeof(long int));
+      data.resize(required_size / sizeof(T));
       nvs_get_blob(handle, key, data.data(), &required_size);
     } else if (err != ESP_ERR_NVS_NOT_FOUND) {
       ESP_LOGE("flash_comp", "Failed to read data: %d", err);
