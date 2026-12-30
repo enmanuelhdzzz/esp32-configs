@@ -1,4 +1,4 @@
-# Ejemplo de configuración ESPHome para Athom / IoTorero AR01V3 con soporte nativo A-OK + IR completo
+# Ejemplo de configuración ESPHome para Athom / IoTorero AR01V3 con soporte nativo A-OK (4 persianas) + IR completo
 # Importa el paquete base desde este fork (sin conflictos de pines GPIO18/GPIO19).
 # NOTA: Generado con IA sobre un fork de athom-tech/esp32-configs. Se ofrece tal cual (as-is).
 
@@ -9,7 +9,11 @@ substitutions:
   # AC_Platform_name: "coolix"
 
 packages:
-  athom.rf-ir-remote: github://enmanuelhdzzz/esp32-configs/athom-rf-ir-remote.yaml@main
+  athom.rf-ir-remote:
+    url: https://github.com/enmanuelhdzzz/esp32-configs
+    ref: main
+    files: [athom-rf-ir-remote.yaml]
+    refresh: 0s
 
 esphome:
   name: ${name}
@@ -24,7 +28,8 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 
-# Entidades de persianas A-OK usando el rf_transmitter (GPIO18) definido en el paquete base
+# Entidades de control básico para 4 persianas A-OK (máscara de bits de canal: 0x0100, 0x0200, 0x0400, 0x0800)
+# Usan el rf_transmitter (GPIO18) definido en el paquete base sin conflictos de pines.
 cover:
   - platform: template
     name: "Persiana1"
@@ -54,6 +59,105 @@ cover:
           transmitter_id: rf_transmitter
           remote_id: 0x421A6A
           channels: 0x0100
+          command: 0x23
+          repeat:
+            times: 4
+            wait_time: 10ms
+
+  - platform: template
+    name: "Persiana2"
+    id: persiana_2
+    device_class: shutter
+    assumed_state: true
+    open_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0200
+          command: 0x0B
+          repeat:
+            times: 4
+            wait_time: 10ms
+    close_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0200
+          command: 0x43
+          repeat:
+            times: 4
+            wait_time: 10ms
+    stop_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0200
+          command: 0x23
+          repeat:
+            times: 4
+            wait_time: 10ms
+
+  - platform: template
+    name: "Persiana3"
+    id: persiana_3
+    device_class: shutter
+    assumed_state: true
+    open_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0400
+          command: 0x0B
+          repeat:
+            times: 4
+            wait_time: 10ms
+    close_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0400
+          command: 0x43
+          repeat:
+            times: 4
+            wait_time: 10ms
+    stop_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0400
+          command: 0x23
+          repeat:
+            times: 4
+            wait_time: 10ms
+
+  - platform: template
+    name: "Persiana4"
+    id: persiana_4
+    device_class: shutter
+    assumed_state: true
+    open_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0800
+          command: 0x0B
+          repeat:
+            times: 4
+            wait_time: 10ms
+    close_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0800
+          command: 0x43
+          repeat:
+            times: 4
+            wait_time: 10ms
+    stop_action:
+      - remote_transmitter.transmit_aok:
+          transmitter_id: rf_transmitter
+          remote_id: 0x421A6A
+          channels: 0x0800
           command: 0x23
           repeat:
             times: 4
